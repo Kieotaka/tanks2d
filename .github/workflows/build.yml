@@ -14,7 +14,17 @@ jobs:
       - name: Install deps
         run: |
           sudo apt-get update
-          sudo apt-get install -y cmake g++ libpq-dev libpqxx-dev
+          sudo apt-get install -y \
+            cmake g++ \
+            libfltk1.3-dev \
+            libpq-dev
+
+      - name: Build and install libpqxx 8.x
+        run: |
+          git clone --depth 1 --branch 8.0.1 https://github.com/jtv/libpqxx.git /tmp/libpqxx
+          cmake -S /tmp/libpqxx -B /tmp/libpqxx/build -DSKIP_BUILD_TEST=ON -DCMAKE_BUILD_TYPE=Release
+          cmake --build /tmp/libpqxx/build -j$(nproc)
+          sudo cmake --install /tmp/libpqxx/build
 
       - name: Configure
         run: cmake -B build -DCMAKE_BUILD_TYPE=Release
