@@ -6,5 +6,11 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 find_package(Threads REQUIRED)
 
-add_executable(tanks2d src/main.cpp)
+add_executable(tanks2d
+    src/main.cpp
+    src/game/Tank.cpp
+    src/game/Bullet.cpp
+)
+
+target_include_directories(tanks2d PRIVATE src)
 target_link_libraries(tanks2d PRIVATE Threads::Threads)
