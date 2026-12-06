@@ -37,7 +37,11 @@ public:
     // Простые свойства (Лаба №2)
     int hpMax() const { return 100; }
     bool isDead() const { return hp <= 0; }
+    bool canShoot() const { return cooldown_ <= 0.f; }
+    void resetCooldown() { cooldown_ = SHOOT_COOLDOWN; }
 
 private:
     std::array<int, SLOT_COUNT> ammo_ = {999, 3};
+    float cooldown_ = 0.f;
+    static constexpr float SHOOT_COOLDOWN = 0.25f; // 4 выстрела в секунду
 };

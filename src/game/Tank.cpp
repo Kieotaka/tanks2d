@@ -21,7 +21,8 @@ void Tank::update(float dt)
 {
     if (!alive)
         return;
-
+    if (cooldown_ > 0.f)
+        cooldown_ -= dt;
     if (left)
     {
         x -= speed * dt;

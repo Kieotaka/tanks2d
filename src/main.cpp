@@ -1,11 +1,14 @@
 #include <iostream>
 #include <string>
 #include <memory>
+#include <thread>
+#include <chrono>
 
 #include "game/Tank.h"
 #include "game/Bullet.h"
 #include "game/Repository.h"
 #include "game/TaskManager.h"
+#include "game/Match.h"
 
 // Демонстрация классов (Этап 2)
 static void demoClasses()
@@ -24,41 +27,66 @@ static void demoClasses()
     std::cout << "bullets: " << bullets.size() << "\n";
 }
 
-// Демонстрация TaskManager (Этап 3, Лаба №4)
+// Демонстрация TaskManager (Этап 3)
 static void demoTasks()
 {
     TaskManager tm;
-
-    // Проект "match": спавн танков
-    tm.addTask("spawn-tank-1", "match", []
-               { std::cout << "  [task] spawn tank 1\n"; });
-    tm.addTask("spawn-tank-2", "match", []
-               { std::cout << "  [task] spawn tank 2\n"; });
-
-    // Проект "ui": обновление счёта
-    tm.addTask("update-score", "ui", []
-               { std::cout << "  [task] update score\n"; });
-
-    std::cout << "pending before run: " << tm.pending() << "\n";
+    tm.addTask("a", "p1", [] {});
+    tm.addTask("b", "p1", [] {});
+    tm.addTask("c", "p2", [] {});
+    std::cout << "pending: " << tm.pending() << "\n";
     tm.runAll();
     std::cout << "completed: " << tm.completedCount()
-              << " / total: " << tm.totalCount()
+              << " / " << tm.totalCount()
               << " (" << tm.completionPercent() << "%)\n";
+    tm.reset();
+}
 
-    // Каскадное удаление (Лаба №4)
-    tm.addTask("never-run-1", "match", []
-               { std::cout << "  [task] never 1\n"; });
-    tm.addTask("never-run-2", "match", []
-               { std::cout << "  [task] never 2\n"; });
-    tm.addTask("will-run", "ui", []
-               { std::cout << "  [task] will run\n"; });
+// Демонстрация Match (Этап 4): консольная симуляция
+static void demoMatch()
+{
+    Match m("Player1", "Player2");
+    m.start();
 
-    tm.cancelProject("match");
-    std::cout << "pending after cancel(match): " << tm.pending() << "\n";
-    tm.runAll();
-    std::cout << "final completed: " << tm.completedCount()
-              << " / total: " << tm.totalCount()
-              << " (" << tm.completionPercent() << "%)\n";
+    std::cout << "\n--- Match simulation (3 sec) ---\n";
+
+    // Player1 едет вправо и стреляет
+    auto t1 = m.tank(1);
+    t1->right = true;
+    t1->shoot = true;
+
+    // Player2 стоит и стреляет влево
+    auto t2 = m.tank(2);
+    t2->left = true;
+    t2->shoot = true;
+
+    // Симулируем ~3 секунды с шагом 1/60
+    for (int frame = 0; frame < 180; ++frame)
+    {
+        m.tick(1.f / 60.f);
+
+        // Каждые 30 кадров печатаем состояние
+        if (frame % 30 == 0)
+        {
+            auto a = m.tank(1);
+            auto b = m.tank(2);
+            std::cout << "frame " << frame
+                      << " | t1 hp=" << a->hp << " x=" << a->x
+                      << " | t2 hp=" << b->hp << " x=" << b->x
+                      << " | score " << m.score(1) << ":" << m.score(2)
+                      << " | bullets=" << m.bullets().size()
+                      << "\n";
+        }
+        // Небольшая пауза, чтобы визуально было видно (в реальной игре не нужно)
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+
+    m.stop();
+    std::cout << "--- Match finished ---\n";
+    std::cout << "final score: " << m.score(1) << " : " << m.score(2) << "\n";
+    std::cout << "duration: " << m.durationSec() << " sec\n";
+    std::cout << "tasks: " << m.tasks().completedCount()
+              << " / " << m.tasks().totalCount() << "\n";
 }
 
 int main(int argc, char **argv)
@@ -67,12 +95,14 @@ int main(int argc, char **argv)
     {
         demoClasses();
         demoTasks();
+        demoMatch();
         std::cout << "smoke ok\n";
         return 0;
     }
 
-    std::cout << "Tanks2D v0.3 (tasks)\n";
+    std::cout << "Tanks2D v0.4 (match)\n";
     demoClasses();
     demoTasks();
+    demoMatch();
     return 0;
 }
