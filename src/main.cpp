@@ -4,7 +4,7 @@
 #include <thread>
 #include <chrono>
 #include <atomic>
-
+#include "db/Database.h"
 #include "game/Tank.h"
 #include "game/Bullet.h"
 #include "game/Repository.h"
@@ -12,7 +12,7 @@
 #include "game/Match.h"
 #include "threads/PhysicsThread.h"
 #include "threads/AntiCheat.h"
-
+#include <cstdlib>
 // ---------- Этап 2: классы ----------
 static void demoClasses()
 {
@@ -172,7 +172,36 @@ static void demoAntiCheat()
     std::cout << "player1 uses speed_hack: " << (!p1.empty() ? "YES" : "no") << "\n";
     std::cout << "player2 uses aimbot:     " << (!p2.empty() ? "YES" : "no") << "\n";
 }
+static void demoDatabase()
+{
+    std::cout << "\n--- Database (PostgreSQL) ---\n";
 
+    const char *env = std::getenv("TANKS_DB");
+    std::string connStr = env ? env
+                              : "host=localhost port=5432 dbname=tanks user=postgres password=postgres";
+
+    Database db(connStr);
+    if (!db.connect())
+    {
+        std::cout << "DB not available, skipping demo\n";
+        return;
+    }
+
+    db.ensurePlayer("Alice");
+    db.ensurePlayer("Bob");
+    db.ensurePlayer("Carol");
+
+    // Записать матч через транзакцию (Лаба №8)
+    db.endMatchTransaction("Alice", "Bob", 3, 1, 120);
+
+    // Посмотреть табло
+    auto top = db.leaderboard(5);
+    std::cout << "Leaderboard:\n";
+    for (auto &[name, wins] : top)
+    {
+        std::cout << "  " << name << " — " << wins << " wins\n";
+    }
+}
 // ---------- main ----------
 int main(int argc, char **argv)
 {
@@ -195,5 +224,6 @@ int main(int argc, char **argv)
     demoPhysics();
     demoMatchWithThread();
     demoAntiCheat();
+    demoDatabase();
     return 0;
 }
