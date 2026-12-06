@@ -11,8 +11,9 @@
 #include "game/TaskManager.h"
 #include "game/Match.h"
 #include "threads/PhysicsThread.h"
+#include "threads/AntiCheat.h"
 
-// Демонстрация классов (Этап 2)
+// ---------- Этап 2: классы ----------
 static void demoClasses()
 {
     Tank t1(1, "Player1", 100.f, 100.f);
@@ -29,7 +30,7 @@ static void demoClasses()
     std::cout << "bullets: " << bullets.size() << "\n";
 }
 
-// Демонстрация TaskManager (Этап 3)
+// ---------- Этап 3: TaskManager ----------
 static void demoTasks()
 {
     TaskManager tm;
@@ -44,7 +45,7 @@ static void demoTasks()
     tm.reset();
 }
 
-// Демонстрация Match (Этап 4): ручной tick
+// ---------- Этап 4: Match ----------
 static void demoMatch()
 {
     Match m("Player1", "Player2");
@@ -74,24 +75,18 @@ static void demoMatch()
               << ", bullets=" << m.bullets().size() << "\n";
 }
 
-// Демонстрация PhysicsThread (Этап 5, Лаба №9)
+// ---------- Этап 5: PhysicsThread ----------
 static void demoPhysics()
 {
     std::cout << "\n--- Physics thread (3 sec) ---\n";
 
-    // Счётчик тиков из другого потока — атомарный
     std::atomic<int> tickCount{0};
 
     PhysicsThread phys([&tickCount](float /*dt*/)
-                       {
-                           tickCount++;
-                           // Имитируем работу физики
-                       },
-                       60.f);
+                       { tickCount++; }, 60.f);
 
     phys.start();
 
-    // Главный поток спит 3 секунды и читает счётчик
     for (int i = 0; i < 3; ++i)
     {
         std::this_thread::sleep_for(std::chrono::seconds(1));
@@ -104,7 +99,6 @@ static void demoPhysics()
     std::cout << "physics thread stopped, total ticks=" << phys.ticks() << "\n";
 }
 
-// Многопоточный матч: Match + PhysicsThread
 static void demoMatchWithThread()
 {
     std::cout << "\n--- Multithreaded match (2 sec) ---\n";
@@ -123,12 +117,10 @@ static void demoMatchWithThread()
     t2->angle = 180.f;
     t2->shoot = true;
 
-    // Физика тикает в фоне
     PhysicsThread phys([&m](float dt)
                        { m.tick(dt); }, 60.f);
     phys.start();
 
-    // Главный поток читает состояние раз в секунду
     for (int i = 0; i < 2; ++i)
     {
         std::this_thread::sleep_for(std::chrono::seconds(1));
@@ -146,6 +138,42 @@ static void demoMatchWithThread()
     std::cout << "final score: " << m.score(1) << ":" << m.score(2) << "\n";
 }
 
+// ---------- Этап 6: AntiCheat ----------
+static void demoAntiCheat()
+{
+    std::cout << "\n--- AntiCheat parallel scan ---\n";
+
+    auto files = AntiCheat::listLogs("test_logs");
+    std::cout << "found " << files.size() << " log files\n";
+
+    auto t0 = std::chrono::steady_clock::now();
+    auto hits1 = AntiCheat::scan(files, "hack", 1);
+    auto t1 = std::chrono::steady_clock::now();
+
+    auto t2 = std::chrono::steady_clock::now();
+    auto hits4 = AntiCheat::scan(files, "hack", 4);
+    auto t3 = std::chrono::steady_clock::now();
+
+    auto ms = [](auto a, auto b)
+    {
+        return std::chrono::duration_cast<std::chrono::milliseconds>(b - a).count();
+    };
+
+    std::cout << "seq (1 thread): " << hits1.size() << " hits in "
+              << ms(t0, t1) << " ms\n";
+    std::cout << "par (4 thread): " << hits4.size() << " hits in "
+              << ms(t2, t3) << " ms\n";
+
+    for (auto &h : hits4)
+        std::cout << "  hit: " << h << "\n";
+
+    auto p1 = AntiCheat::scan({"test_logs/player1.log"}, "speed_hack", 1);
+    auto p2 = AntiCheat::scan({"test_logs/player2.log"}, "aimbot", 1);
+    std::cout << "player1 uses speed_hack: " << (!p1.empty() ? "YES" : "no") << "\n";
+    std::cout << "player2 uses aimbot:     " << (!p2.empty() ? "YES" : "no") << "\n";
+}
+
+// ---------- main ----------
 int main(int argc, char **argv)
 {
     if (argc > 1 && std::string(argv[1]) == "--smoke-test")
@@ -155,15 +183,17 @@ int main(int argc, char **argv)
         demoMatch();
         demoPhysics();
         demoMatchWithThread();
+        demoAntiCheat();
         std::cout << "smoke ok\n";
         return 0;
     }
 
-    std::cout << "Tanks2D v0.5 (threads)\n";
+    std::cout << "Tanks2D v0.6 (anti-cheat)\n";
     demoClasses();
     demoTasks();
     demoMatch();
     demoPhysics();
     demoMatchWithThread();
+    demoAntiCheat();
     return 0;
 }
