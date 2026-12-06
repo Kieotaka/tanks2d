@@ -10,6 +10,7 @@ add_executable(tanks2d
     src/main.cpp
     src/game/Tank.cpp
     src/game/Bullet.cpp
+    src/game/TaskManager.cpp
 )
 
 target_include_directories(tanks2d PRIVATE src)
