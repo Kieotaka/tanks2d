@@ -25,17 +25,7 @@ bool Database::connect()
 
 void Database::disconnect()
 {
-    if (conn_)
-    {
-        try
-        {
-            conn_->close();
-        }
-        catch (...)
-        {
-        } // было disconnect()
-        conn_.reset();
-    }
+    conn_.reset();
 }
 
 bool Database::isConnected() const
